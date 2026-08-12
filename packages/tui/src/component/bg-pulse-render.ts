@@ -1,5 +1,5 @@
 import { OptimizedBuffer, RGBA, TextAttributes } from "@opentui/core"
-import { go } from "../logo"
+import { logo as go } from "../logo"
 
 const PERIOD = 4600
 const RINGS = 3

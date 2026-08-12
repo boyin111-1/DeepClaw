@@ -13,6 +13,13 @@ const lock = Semaphore.makeUnsafe(1)
 export type Migration = {
   id: string
   up: (tx: Transaction) => Effect.Effect<void, unknown>
+  /**
+   * Fresh-database handling: schema.up reflects the CURRENT schema, so
+   * historical migrations are normally recorded-but-not-run on a new DB.
+   * Migrations that create things schema.up cannot express (e.g. FTS5
+   * virtual tables) must set this to be executed on fresh DBs too.
+   */
+  requireUpOnFresh?: boolean
 }
 
 export function apply(db: Database) {
@@ -28,6 +35,13 @@ export function apply(db: Database) {
           yield* schema.up(tx)
           yield* tx.run(
             sql`CREATE TABLE ${sql.identifier("migration")} (id TEXT PRIMARY KEY, time_completed INTEGER NOT NULL)`,
+          )
+          // Schema-external migrations (e.g. FTS5 virtual tables that drizzle
+          // schema.gen cannot express) still run on a fresh DB; the rest are
+          // recorded as complete because schema.up already covers them.
+          yield* Effect.forEach(
+            (migrations as Migration[]).filter((migration) => migration.requireUpOnFresh),
+            (migration) => migration.up(tx),
           )
           yield* Effect.forEach(migrations, (migration) =>
             tx.run(

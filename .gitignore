@@ -32,3 +32,10 @@ UPCOMING_CHANGELOG.md
 logs/
 *.bun-build
 tsconfig.tsbuildinfo
+# 本地密钥配置,禁止提交
+packages/opencode/config.json
+
+# 内部 AI 文档,不公开提交
+AGENTS.md
+CACHING.md
+LEARNING.md

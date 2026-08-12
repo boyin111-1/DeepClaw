@@ -32,3 +32,28 @@ export function isOverflow(input: {
     input.tokens.total || input.tokens.input + input.tokens.output + input.tokens.cache.read + input.tokens.cache.write
   return count >= usable(input)
 }
+
+export const DEFAULT_MICRO_THRESHOLD = 0.75
+
+/**
+ * Micro-compaction watermark (ported from DeepClaw py's pre-emptive tier):
+ * when the context usage crosses `micro_threshold` × usable (default 0.75),
+ * old tool outputs are pruned (zero API cost) BEFORE full compaction
+ * triggers — often pulling usage back under the threshold and avoiding an
+ * LLM summary call entirely.
+ */
+export function isMicroOverflow(input: {
+  cfg: ConfigV1.Info
+  tokens: SessionV1.Assistant["tokens"]
+  model: Provider.Model
+  outputTokenMax?: number
+}) {
+  if (input.cfg.compaction?.micro_enabled === false) return false
+  if (input.model.limit.context === 0) return false
+
+  const threshold = input.cfg.compaction?.micro_threshold ?? DEFAULT_MICRO_THRESHOLD
+  if (threshold <= 0 || threshold >= 1) return false
+  const count =
+    input.tokens.total || input.tokens.input + input.tokens.output + input.tokens.cache.read + input.tokens.cache.write
+  return count >= usable(input) * threshold
+}

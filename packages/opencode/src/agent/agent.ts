@@ -12,6 +12,9 @@ import { ProviderTransform } from "@/provider/transform"
 import PROMPT_GENERATE from "./generate.txt"
 import PROMPT_COMPACTION from "./prompt/compaction.txt"
 import PROMPT_EXPLORE from "./prompt/explore.txt"
+import PROMPT_RESEARCH from "./prompt/research.txt"
+import PROMPT_WRITER from "./prompt/writer.txt"
+import PROMPT_REVIEWER from "./prompt/reviewer.txt"
 import PROMPT_SUMMARY from "./prompt/summary.txt"
 import PROMPT_TITLE from "./prompt/title.txt"
 import { Permission } from "@/permission"
@@ -212,6 +215,72 @@ const layer = Layer.effect(
             ),
             description: `Fast agent specialized for exploring codebases. Use this when you need to quickly find files by patterns (eg. "src/components/**/*.tsx"), search code for keywords (eg. "API endpoints"), or answer questions about the codebase (eg. "how do API endpoints work?"). When calling this agent, specify the desired thoroughness level: "quick" for basic searches, "medium" for moderate exploration, or "very thorough" for comprehensive analysis across multiple locations and naming conventions.`,
             prompt: PROMPT_EXPLORE,
+            options: {},
+            mode: "subagent",
+            native: true,
+          },
+          research: {
+            name: "research",
+            permission: Permission.merge(
+              defaults,
+              Permission.fromConfig({
+                "*": "deny",
+                grep: "allow",
+                glob: "allow",
+                list: "allow",
+                bash: "allow",
+                webfetch: "allow",
+                websearch: "allow",
+                read: "allow",
+                external_directory: readonlyExternalDirectory,
+              }),
+              user,
+            ),
+            description: `Specialist for multi-source research: gathers and synthesizes information from the codebase, docs, and the web (searching in parallel). Use this when a task needs broad investigation across several sources, e.g. "compare how these 3 frameworks handle auth", "research pricing and features of these 8 competitors", "what does the ecosystem say about approach X?". Returns a synthesized answer with source citations.`,
+            prompt: PROMPT_RESEARCH,
+            options: {},
+            mode: "subagent",
+            native: true,
+          },
+          writer: {
+            name: "writer",
+            permission: Permission.merge(
+              defaults,
+              Permission.fromConfig({
+                "*": "deny",
+                grep: "allow",
+                glob: "allow",
+                list: "allow",
+                read: "allow",
+                write: "allow",
+                edit: "allow",
+                external_directory: readonlyExternalDirectory,
+              }),
+              user,
+            ),
+            description: `Documentation and content writer. Produces well-structured documents (docs, guides, reports, changelogs) from research material or specs. Use this for writing tasks: "write a README", "draft a design doc for feature X", "write a changelog entry", "turn this research into a report". Creates/edits files in the workspace.`,
+            prompt: PROMPT_WRITER,
+            options: {},
+            mode: "subagent",
+            native: true,
+          },
+          reviewer: {
+            name: "reviewer",
+            permission: Permission.merge(
+              defaults,
+              Permission.fromConfig({
+                "*": "deny",
+                grep: "allow",
+                glob: "allow",
+                list: "allow",
+                bash: "allow",
+                read: "allow",
+                external_directory: readonlyExternalDirectory,
+              }),
+              user,
+            ),
+            description: `Quality reviewer. Audits work (code, docs, changes) for correctness and quality and reports issues without fixing them; may run read-only checks (tests, lint, git diff/status). Use this to validate work before shipping: "review this PR", "check this implementation for bugs", "verify the docs match the code". Returns severity-ordered feedback with locations.`,
+            prompt: PROMPT_REVIEWER,
             options: {},
             mode: "subagent",
             native: true,

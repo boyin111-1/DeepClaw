@@ -14,7 +14,7 @@ import { NotFoundError } from "@/storage/storage"
 
 import { Effect, Layer, Context } from "effect"
 import { InstanceState } from "@/effect/instance-state"
-import { isOverflow as overflow, usable } from "./overflow"
+import { isMicroOverflow, isOverflow as overflow, usable } from "./overflow"
 import { serviceUse } from "@opencode-ai/core/effect/service-use"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { EventV2Bridge } from "@/event-v2-bridge"
@@ -27,8 +27,13 @@ export const Event = SessionCompactionEvent
 
 export const PRUNE_MINIMUM = 20_000
 export const PRUNE_PROTECT = 40_000
+/** Micro compaction prunes earlier than full prune: 8K of prunable output is enough. */
+export const MICRO_MINIMUM = 8_000
 const TOOL_OUTPUT_MAX_CHARS = 2_000
 const PRUNE_PROTECTED_TOOLS = ["skill"]
+/** Max tool outputs / skills re-injected after compaction (ported from py). */
+const POST_COMPACT_FILES = 5
+const POST_COMPACT_SKILLS = 3
 const DEFAULT_TAIL_TURNS = 2
 const MIN_PRESERVE_RECENT_TOKENS = 2_000
 const MAX_PRESERVE_RECENT_TOKENS = 8_000
@@ -57,6 +62,39 @@ function summaryText(message: SessionV1.WithParts) {
     .join("\n\n")
     .trim()
   return text || undefined
+}
+
+/**
+ * Post-compaction context re-injection (ported from DeepClaw py): after an LLM
+ * summary replaces the history, the model loses file/skill context. Collect
+ * the most recent read/write/edit targets and skill activations so they can be
+ * appended to the compaction summary message.
+ */
+export function postCompactContext(messages: SessionV1.WithParts[]): string | undefined {
+  const files: string[] = []
+  const skills: string[] = []
+  for (const msg of messages) {
+    for (const part of msg.parts) {
+      if (part.type !== "tool" || part.state.status !== "completed") continue
+      const input = part.state.input as { filePath?: unknown; skill?: unknown } | undefined
+      if (["read", "write", "edit"].includes(part.tool)) {
+        const fp = input?.filePath
+        if (typeof fp === "string" && fp && !files.includes(fp)) files.push(fp)
+      } else if (part.tool === "skill") {
+        const name = input?.skill
+        if (typeof name === "string" && name && !skills.includes(name)) skills.push(name)
+      }
+    }
+  }
+  const lines: string[] = []
+  if (files.length > 0) {
+    lines.push(`Recently accessed files:\n${files.slice(0, POST_COMPACT_FILES).map((f) => `- ${f}`).join("\n")}`)
+  }
+  if (skills.length > 0) {
+    lines.push(`Active skills:\n${skills.slice(0, POST_COMPACT_SKILLS).map((s) => `- ${s}`).join("\n")}`)
+  }
+  if (lines.length === 0) return undefined
+  return `[Post-Compact Context]\n${lines.join("\n\n")}`
 }
 
 function completedCompactions(messages: SessionV1.WithParts[]) {
@@ -129,6 +167,11 @@ function splitTurn(input: {
 
 export interface Interface {
   readonly isOverflow: (input: {
+    tokens: SessionV1.Assistant["tokens"]
+    model: Provider.Model
+  }) => Effect.Effect<boolean>
+  readonly micro: (input: {
+    sessionID: SessionID
     tokens: SessionV1.Assistant["tokens"]
     model: Provider.Model
   }) => Effect.Effect<boolean>
@@ -238,13 +281,14 @@ const layer = Layer.effect(
       }
     })
 
-    // goes backwards through parts until there are PRUNE_PROTECT tokens worth of tool
-    // calls, then erases output of older tool calls to free context space
-    const prune = Effect.fn("SessionCompaction.prune")(function* (input: { sessionID: SessionID }) {
-      const cfg = yield* config.get()
-      if (!cfg.compaction?.prune) return
-      yield* Effect.logInfo("pruning")
-
+    // Shared pruning core: scans backwards for old tool outputs beyond
+    // `minimum` estimated tokens and marks them compacted (zero API cost).
+    // Used by both the background `prune` (exit-time) and `micro`
+    // (pre-compaction watermark) paths.
+    const pruneCore = Effect.fn("SessionCompaction.pruneCore")(function* (input: {
+      sessionID: SessionID
+      minimum: number
+    }) {
       const msgs = yield* session
         .messages({ sessionID: input.sessionID })
         .pipe(Effect.catchIf(NotFoundError.isInstance, () => Effect.succeed(undefined)))
@@ -275,7 +319,7 @@ const layer = Layer.effect(
       }
 
       yield* Effect.logInfo("found", { pruned, total })
-      if (pruned > PRUNE_MINIMUM) {
+      if (pruned > input.minimum) {
         for (const part of toPrune) {
           if (part.state.status === "completed") {
             part.state.time.compacted = Date.now()
@@ -284,6 +328,35 @@ const layer = Layer.effect(
         }
         yield* Effect.logInfo("pruned", { count: toPrune.length })
       }
+    })
+
+    // goes backwards through parts until there are PRUNE_PROTECT tokens worth of tool
+    // calls, then erases output of older tool calls to free context space
+    const prune = Effect.fn("SessionCompaction.prune")(function* (input: { sessionID: SessionID }) {
+      const cfg = yield* config.get()
+      if (!cfg.compaction?.prune) return
+      yield* Effect.logInfo("pruning")
+      yield* pruneCore({ sessionID: input.sessionID, minimum: PRUNE_MINIMUM })
+    })
+
+    /**
+     * Micro compaction (ported from DeepClaw py's pre-emptive tier): when the
+     * watermark crosses micro_threshold × usable, prune old tool outputs
+     * (zero API cost) so full compaction often never triggers. Returns true
+     * when it acted (caller can decide whether isOverflow still applies).
+     */
+    const micro = Effect.fn("SessionCompaction.micro")(function* (input: {
+      sessionID: SessionID
+      tokens: SessionV1.Assistant["tokens"]
+      model: Provider.Model
+    }) {
+      const cfg = yield* config.get()
+      if (cfg.compaction?.micro_enabled === false) return false
+      if (!isMicroOverflow({ cfg, tokens: input.tokens, model: input.model, outputTokenMax: flags.outputTokenMax }))
+        return false
+      yield* Effect.logInfo("micro compacting")
+      yield* pruneCore({ sessionID: input.sessionID, minimum: MICRO_MINIMUM })
+      return true
     })
 
     const processCompaction = Effect.fn("SessionCompaction.process")(function* (input: {
@@ -503,6 +576,23 @@ const layer = Layer.effect(
         }
       }
 
+      // Post-compact context re-injection (ported from DeepClaw py): the LLM
+      // summary replaced the history, so bring back recent file/skill context
+      // for the continued run.
+      if (!processor.message.error) {
+        const compactContext = postCompactContext(history)
+        if (compactContext) {
+          yield* session.updatePart({
+            id: PartID.ascending(),
+            messageID: processor.message.id,
+            sessionID: input.sessionID,
+            type: "text",
+            synthetic: true,
+            text: compactContext,
+          })
+        }
+      }
+
       if (processor.message.error) return "stop"
       if (result === "continue") {
         yield* events.publish(Event.Compacted, { sessionID: input.sessionID })
@@ -537,6 +627,7 @@ const layer = Layer.effect(
 
     return Service.of({
       isOverflow,
+      micro,
       prune,
       process: processCompaction,
       create,

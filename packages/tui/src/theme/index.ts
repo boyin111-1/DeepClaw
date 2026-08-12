@@ -6,6 +6,7 @@ import catppuccinFrappe from "./assets/catppuccin-frappe.json" with { type: "jso
 import catppuccinMacchiato from "./assets/catppuccin-macchiato.json" with { type: "json" }
 import catppuccin from "./assets/catppuccin.json" with { type: "json" }
 import cobalt2 from "./assets/cobalt2.json" with { type: "json" }
+import deepclaw from "./assets/deepclaw.json" with { type: "json" }
 import cursor from "./assets/cursor.json" with { type: "json" }
 import dracula from "./assets/dracula.json" with { type: "json" }
 import everforest from "./assets/everforest.json" with { type: "json" }
@@ -21,7 +22,7 @@ import monokai from "./assets/monokai.json" with { type: "json" }
 import nightowl from "./assets/nightowl.json" with { type: "json" }
 import nord from "./assets/nord.json" with { type: "json" }
 import onedark from "./assets/one-dark.json" with { type: "json" }
-import opencode from "./assets/opencode.json" with { type: "json" }
+import opencode from "./assets/deepclaw.json" with { type: "json" }
 import orng from "./assets/orng.json" with { type: "json" }
 import osakaJade from "./assets/osaka-jade.json" with { type: "json" }
 import palenight from "./assets/palenight.json" with { type: "json" }
@@ -135,6 +136,7 @@ export const DEFAULT_THEMES: Record<string, ThemeJson> = {
   ["catppuccin-macchiato"]: catppuccinMacchiato,
   cobalt2,
   cursor,
+  deepclaw,
   dracula,
   everforest,
   flexoki,

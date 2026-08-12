@@ -1,0 +1,236 @@
+{
+  "$schema": "https://opencode.ai/theme.json",
+  "defs": {
+    "dcBrand": "#8b7cf6",
+    "dcBrandShimmer": "#66CCFF",
+    "dcAccent": "#AF87FF",
+    "dcPermission": "#B1B9F9",
+    "dcSuccess": "#4EBA65",
+    "dcError": "#FF6B80",
+    "dcWarning": "#FFC107",
+    "dcInfo": "#66CCFF",
+    "dcText": "#FFFFFF",
+    "dcTextMuted": "#999999",
+    "dcUserBg": "#373737",
+    "dcDiffAdd": "#385EA6",
+    "dcDiffRemove": "#B3596B",
+    "darkStep1": "#14121c",
+    "darkStep2": "#1c1928",
+    "darkStep3": "#262138",
+    "darkStep4": "#322b47",
+    "darkStep5": "#3f3760",
+    "darkStep6": "#4a4170",
+    "darkStep7": "#5a5085",
+    "darkStep8": "#6a5f99",
+    "lightStep1": "#f4f2fa",
+    "lightStep2": "#eae6f5",
+    "lightStep3": "#e0dbf0",
+    "lightStep4": "#d4cde8",
+    "lightStep5": "#c2b9db",
+    "lightStep6": "#a89cc9",
+    "lightStep7": "#8a7bb5",
+    "lightStep8": "#6b5a9e"
+  },
+  "theme": {
+    "primary": {
+      "dark": "dcBrand",
+      "light": "#6f5ad8"
+    },
+    "secondary": {
+      "dark": "dcAccent",
+      "light": "#9a6ae8"
+    },
+    "accent": {
+      "dark": "dcBrandShimmer",
+      "light": "#2a9fd8"
+    },
+    "error": {
+      "dark": "dcError",
+      "light": "#d3385c"
+    },
+    "warning": {
+      "dark": "dcWarning",
+      "light": "#b8860b"
+    },
+    "success": {
+      "dark": "dcSuccess",
+      "light": "#2e8b57"
+    },
+    "info": {
+      "dark": "dcInfo",
+      "light": "#2a9fd8"
+    },
+    "text": {
+      "dark": "dcText",
+      "light": "#1a1626"
+    },
+    "textMuted": {
+      "dark": "dcTextMuted",
+      "light": "#6b5a9e"
+    },
+    "background": {
+      "dark": "darkStep1",
+      "light": "lightStep1"
+    },
+    "backgroundPanel": {
+      "dark": "darkStep2",
+      "light": "lightStep2"
+    },
+    "backgroundElement": {
+      "dark": "darkStep3",
+      "light": "lightStep3"
+    },
+    "border": {
+      "dark": "darkStep7",
+      "light": "lightStep7"
+    },
+    "borderActive": {
+      "dark": "dcBrandShimmer",
+      "light": "#2a9fd8"
+    },
+    "borderSubtle": {
+      "dark": "darkStep4",
+      "light": "lightStep4"
+    },
+    "diffAdded": {
+      "dark": "dcDiffAdd",
+      "light": "#2c4f8a"
+    },
+    "diffRemoved": {
+      "dark": "dcDiffRemove",
+      "light": "#8a4050"
+    },
+    "diffContext": {
+      "dark": "darkStep7",
+      "light": "lightStep7"
+    },
+    "diffHunkHeader": {
+      "dark": "darkStep7",
+      "light": "lightStep7"
+    },
+    "diffHighlightAdded": {
+      "dark": "dcSuccess",
+      "light": "#2e8b57"
+    },
+    "diffHighlightRemoved": {
+      "dark": "dcError",
+      "light": "#d3385c"
+    },
+    "diffAddedBg": {
+      "dark": "#1d2a3d",
+      "light": "#dbe6f5"
+    },
+    "diffRemovedBg": {
+      "dark": "#3d2530",
+      "light": "#f5dbe0"
+    },
+    "diffContextBg": {
+      "dark": "darkStep2",
+      "light": "lightStep2"
+    },
+    "diffLineNumber": {
+      "dark": "darkStep8",
+      "light": "lightStep8"
+    },
+    "diffAddedLineNumberBg": {
+      "dark": "#17202e",
+      "light": "#c8d8ec"
+    },
+    "diffRemovedLineNumberBg": {
+      "dark": "#2e1b22",
+      "light": "#ecc8cf"
+    },
+    "markdownText": {
+      "dark": "dcText",
+      "light": "#1a1626"
+    },
+    "markdownHeading": {
+      "dark": "dcBrandShimmer",
+      "light": "#2a9fd8"
+    },
+    "markdownLink": {
+      "dark": "dcBrand",
+      "light": "#6f5ad8"
+    },
+    "markdownLinkText": {
+      "dark": "dcInfo",
+      "light": "#2a9fd8"
+    },
+    "markdownCode": {
+      "dark": "dcSuccess",
+      "light": "#2e8b57"
+    },
+    "markdownBlockQuote": {
+      "dark": "dcWarning",
+      "light": "#b8860b"
+    },
+    "markdownEmph": {
+      "dark": "dcWarning",
+      "light": "#b8860b"
+    },
+    "markdownStrong": {
+      "dark": "dcBrand",
+      "light": "#6f5ad8"
+    },
+    "markdownHorizontalRule": {
+      "dark": "darkStep6",
+      "light": "lightStep6"
+    },
+    "markdownListItem": {
+      "dark": "dcBrand",
+      "light": "#6f5ad8"
+    },
+    "markdownListEnumeration": {
+      "dark": "dcBrandShimmer",
+      "light": "#2a9fd8"
+    },
+    "markdownImage": {
+      "dark": "dcBrand",
+      "light": "#6f5ad8"
+    },
+    "markdownImageText": {
+      "dark": "dcInfo",
+      "light": "#2a9fd8"
+    },
+    "markdownCodeBlock": {
+      "dark": "dcText",
+      "light": "#1a1626"
+    },
+    "syntaxComment": {
+      "dark": "darkStep8",
+      "light": "lightStep8"
+    },
+    "syntaxKeyword": {
+      "dark": "dcAccent",
+      "light": "#9a6ae8"
+    },
+    "syntaxFunction": {
+      "dark": "dcBrandShimmer",
+      "light": "#2a9fd8"
+    },
+    "syntaxVariable": {
+      "dark": "dcText",
+      "light": "#1a1626"
+    },
+    "syntaxString": {
+      "dark": "dcSuccess",
+      "light": "#2e8b57"
+    },
+    "syntaxNumber": {
+      "dark": "dcWarning",
+      "light": "#b8860b"
+    },
+    "syntaxType": {
+      "dark": "dcBrandShimmer",
+      "light": "#2a9fd8"
+    },
+    "syntaxOperator": {
+      "dark": "dcInfo",
+      "light": "#2a9fd8"
+    },
+    "syntaxPunctuation": {
+      "dark": "dcText",
+      "light": "#1a1626"
+    }
+  }
+}

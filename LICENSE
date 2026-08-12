@@ -1,6 +1,11 @@
 MIT License
 
 Copyright (c) 2025 opencode
+Copyright (c) 2026 DeepClaw contributors
+
+DeepClaw TS is a derivative work of opencode (https://github.com/anomalyco/opencode),
+licensed under the MIT License. The original copyright notice and permission
+notice above are retained in accordance with the MIT License terms.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

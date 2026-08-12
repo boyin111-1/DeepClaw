@@ -92,8 +92,7 @@ function applyUsage(
   sessionID: (typeof SessionV1.Event.MessageUpdated.Type)["data"]["sessionID"],
   value: Usage,
   sign = 1,
-) {
-  return db
+) {  return db
     .update(SessionTable)
     .set({
       cost: sql`${SessionTable.cost} + ${value.cost * sign}`,
@@ -108,6 +107,30 @@ function applyUsage(
     .run()
     .pipe(Effect.orDie)
 }
+
+/**
+ * Full-text index sync (P3 session search). Keeps `session_parts_fts` in step
+ * with text parts: text parts are upserted, and removed parts/messages are
+ * deleted by (message_id, session_id). Ungrammatical FTS5 rows are harmless;
+ * the index is only read via session_search.
+ */
+const upsertPartFts = (
+  db: DatabaseService,
+  input: { sessionID: string; messageID: string; content: string; time: number },
+) =>
+  Effect.gen(function* () {
+    yield* db.run(
+      sql`DELETE FROM session_parts_fts WHERE message_id = ${input.messageID} AND session_id = ${input.sessionID}`,
+    )
+    yield* db.run(
+      sql`INSERT INTO session_parts_fts(content, session_id, message_id, time_created) VALUES (${input.content}, ${input.sessionID}, ${input.messageID}, ${input.time})`,
+    )
+  }).pipe(Effect.orDie)
+
+const deletePartFts = (db: DatabaseService, input: { sessionID: string; messageID: string }) =>
+  db
+    .run(sql`DELETE FROM session_parts_fts WHERE message_id = ${input.messageID} AND session_id = ${input.sessionID}`)
+    .pipe(Effect.orDie)
 
 function run(db: DatabaseService, event: SessionEvent.Event) {
   return Effect.gen(function* () {
@@ -290,6 +313,10 @@ const layer = Layer.effectDiscard(
           .where(and(eq(MessageTable.id, event.data.messageID), eq(MessageTable.session_id, event.data.sessionID)))
           .run()
           .pipe(Effect.orDie)
+        yield* deletePartFts(db, {
+          sessionID: event.data.sessionID,
+          messageID: event.data.messageID,
+        })
       }),
     )
     yield* events.project(SessionV1.Event.PartRemoved, (event) =>
@@ -307,6 +334,9 @@ const layer = Layer.effectDiscard(
           .where(and(eq(PartTable.id, event.data.partID), eq(PartTable.session_id, event.data.sessionID)))
           .run()
           .pipe(Effect.orDie)
+        if (row) {
+          yield* deletePartFts(db, { sessionID: event.data.sessionID, messageID: row.message_id })
+        }
       }),
     )
     yield* events.project(SessionV1.Event.PartUpdated, (event) =>
@@ -326,6 +356,19 @@ const layer = Layer.effectDiscard(
         const next = usage(event.data.part)
         if (previous) yield* applyUsage(db, row.session_id, previous, -1)
         if (next) yield* applyUsage(db, sessionID, next)
+        const part = event.data.part as { type?: string; text?: string }
+        if (part.type === "text" && typeof part.text === "string") {
+          yield* upsertPartFts(db, {
+            sessionID,
+            messageID,
+            content: part.text,
+            time: event.data.time,
+          })
+        } else {
+          // Non-text part replaced an earlier text part (e.g. truncation/retry):
+          // drop any stale index row for this message.
+          yield* deletePartFts(db, { sessionID, messageID })
+        }
       }),
     )
     yield* events.project(SessionEvent.AgentSwitched, (event) =>

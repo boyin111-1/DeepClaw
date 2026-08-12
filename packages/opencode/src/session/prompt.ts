@@ -29,6 +29,11 @@ import { pathToFileURL, fileURLToPath } from "url"
 import { Config } from "@/config/config"
 import { ConfigMarkdown } from "@/config/markdown"
 import { SessionSummary } from "./summary"
+import { createMemoryReview } from "./memory-review"
+import { createSkillReview } from "./skill-review"
+import { createMemorySelector } from "./memory-select"
+import { createEvolution } from "./evolution"
+import type { MemorySnapshot } from "@/tool/remember"
 import { NamedError } from "@opencode-ai/core/util/error"
 import { SessionProcessor } from "./processor"
 import { Tool } from "@/tool/tool"
@@ -140,6 +145,14 @@ const layer = Layer.effect(
     const events = yield* EventV2Bridge.Service
     const flags = yield* RuntimeFlags.Service
     const database = yield* Database.Service
+    const memoryReview = createMemoryReview({ sessions, agents, provider, config, llm })
+    const skillReview = createSkillReview({ sessions, agents, provider, config, llm })
+    const evolution = createEvolution({ sessions, agents, provider, config, llm })
+    const memorySelector = createMemorySelector({ llm })
+    // Selected-memory subset, frozen for the whole process lifetime (cache
+    // prefix): the selector LLM call runs once per process, mirroring
+    // loadSnapshot's byte-stable injection semantics.
+    let selectedMemory: MemorySnapshot | undefined
     const { db } = database
     const ops = Effect.fn("SessionPrompt.ops")(function* () {
       return {
@@ -1158,13 +1171,19 @@ const layer = Layer.effect(
             continue
           }
 
-          if (
-            lastFinished &&
-            lastFinished.summary !== true &&
-            (yield* compaction.isOverflow({ tokens: lastFinished.tokens, model }))
-          ) {
-            yield* compaction.create({ sessionID, agent: lastUser.agent, model: lastUser.model, auto: true })
-            continue
+          // Micro compaction (zero API cost, ported from DeepClaw py): when
+          // the watermark crosses micro_threshold, prune old tool outputs
+          // first; only fall through to a full LLM summary if still over.
+          if (lastFinished && lastFinished.summary !== true) {
+            const microActed = yield* compaction.micro({
+              sessionID,
+              tokens: lastFinished.tokens,
+              model,
+            })
+            if (!microActed && (yield* compaction.isOverflow({ tokens: lastFinished.tokens, model }))) {
+              yield* compaction.create({ sessionID, agent: lastUser.agent, model: lastUser.model, auto: true })
+              continue
+            }
           }
 
           const agent = yield* agents.get(lastUser.agent)
@@ -1254,6 +1273,12 @@ const layer = Layer.effect(
 
             yield* plugin.trigger("experimental.chat.messages.transform", {}, { messages: msgs })
 
+            // Memory selector: compute once per process, freeze for the cache
+            // prefix (undefined = empty library, system.ts falls back to the
+            // full snapshot for direct sys.memory callers). Uses the current
+            // session model — never the provider default (user's model choice).
+            if (!selectedMemory) selectedMemory = yield* memorySelector.select(agent, model)
+            const memoryContent = yield* sys.memory(agent, selectedMemory)
             const [skills, env, instructions, mcpInstructions, modelMsgs] = yield* Effect.all([
               sys.skills(agent),
               sys.environment(model),
@@ -1266,6 +1291,7 @@ const layer = Layer.effect(
               ...instructions,
               ...(mcpInstructions ? [mcpInstructions] : []),
               ...(skills ? [skills] : []),
+              ...(memoryContent ? [memoryContent] : []),
             ]
             const format = lastUser.format ?? { type: "text" as const }
             if (format.type === "json_schema") system.push(STRUCTURED_OUTPUT_SYSTEM_PROMPT)
@@ -1343,7 +1369,33 @@ const layer = Layer.effect(
     const loop: (input: LoopInput) => Effect.Effect<SessionV1.WithParts> = Effect.fn("SessionPrompt.loop")(function* (
       input: LoopInput,
     ) {
-      return yield* state.ensureRunning(input.sessionID, lastAssistant(input.sessionID), runLoop(input.sessionID))
+      const result = yield* state.ensureRunning(input.sessionID, lastAssistant(input.sessionID), runLoop(input.sessionID))
+      // P2 learning engine: every nudge_interval user turns, kick off a
+      // background memory review (fires after the turn completes, never
+      // blocks the response path).
+      yield* memoryReview.maybeTrigger({ sessionID: input.sessionID }).pipe(
+        Effect.ignore,
+        Effect.forkIn(scope, { startImmediately: true }),
+      )
+      // P4 learning engine: every skill_interval user turns, kick off a
+      // background skill review that distills reusable patterns into the
+      // local skill library (shared with subagents via skill_search).
+      yield* skillReview.maybeTrigger({ sessionID: input.sessionID }).pipe(
+        Effect.ignore,
+        Effect.forkIn(scope, { startImmediately: true }),
+      )
+      // Harness evolution (ported from DeepClaw py): record session metrics
+      // for every turn, and every evolution.interval sessions propose bounded
+      // parameter adjustments (0 = off, see config.evolution.interval).
+      yield* evolution.recordMetrics({ sessionID: input.sessionID }).pipe(
+        Effect.ignore,
+        Effect.forkIn(scope, { startImmediately: true }),
+      )
+      yield* evolution.maybeTrigger({ sessionID: input.sessionID }).pipe(
+        Effect.ignore,
+        Effect.forkIn(scope, { startImmediately: true }),
+      )
+      return result
     })
 
     const shell: (input: ShellInput) => Effect.Effect<SessionV1.WithParts, Session.BusyError> = Effect.fn(

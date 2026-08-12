@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test"
+import { beforeEach } from "bun:test"
+import { mkdir, rm } from "node:fs/promises"
+import path from "node:path"
+import { Global } from "@opencode-ai/core/global"
 import { LayerNode } from "@opencode-ai/core/effect/layer-node"
 import { Effect, Layer } from "effect"
 import type { Agent } from "../../src/agent/agent"
@@ -8,6 +12,7 @@ import { Permission } from "../../src/permission"
 import type { Provider } from "../../src/provider/provider"
 import { SystemPrompt } from "../../src/session/system"
 import { MCP } from "../../src/mcp"
+import { appendMemory, resetSnapshotForTest } from "../../src/tool/remember"
 import { testEffect } from "../lib/effect"
 
 const skills: Skill.Info[] = [
@@ -144,6 +149,42 @@ describe("session.system", () => {
           "</mcp_instructions>",
         ].join("\n"),
       )
+    }),
+  )
+})
+
+describe("session.system memory injection", () => {
+  const memoryDir = () => path.join(Global.Path.config, "memory")
+
+  beforeEach(async () => {
+    await rm(memoryDir(), { recursive: true, force: true })
+    await mkdir(memoryDir(), { recursive: true })
+    resetSnapshotForTest()
+  })
+
+  it.effect("returns undefined when both memory files are empty", () =>
+    Effect.gen(function* () {
+      const prompt = yield* SystemPrompt.Service
+      expect(yield* prompt.memory(build)).toBeUndefined()
+    }),
+  )
+
+  it.effect("renders user_profile and project_memory from the frozen snapshot, stable across calls", () =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => appendMemory("Likes concise answers", "user"))
+      yield* Effect.promise(() => appendMemory("DeepClaw ts is an opencode fork", "project"))
+      const prompt = yield* SystemPrompt.Service
+      const output = yield* prompt.memory(build)
+
+      expect(output).toContain("<memory>")
+      expect(output).toContain("<user_profile>")
+      expect(output).toContain("Likes concise answers")
+      expect(output).toContain("<project_memory>")
+      expect(output).toContain("opencode fork")
+
+      // frozen: subsequent calls return the identical string (cache-safe prefix)
+      const second = yield* prompt.memory(build)
+      expect(output).toBe(second)
     }),
   )
 })

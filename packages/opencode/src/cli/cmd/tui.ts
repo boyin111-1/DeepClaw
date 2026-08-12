@@ -71,12 +71,12 @@ export function resolveThreadDirectory(project?: string, envPWD = process.env.PW
 
 export const TuiThreadCommand = cmd({
   command: "$0 [project]",
-  describe: "start opencode tui",
+  describe: "start deepclaw tui",
   builder: (yargs) =>
     withNetworkOptions(yargs)
       .positional("project", {
         type: "string",
-        describe: "path to start opencode in",
+        describe: "path to start deepclaw in",
       })
       .option("model", {
         type: "string",
@@ -265,6 +265,9 @@ export const TuiThreadCommand = cmd({
       setTimeout(() => {
         client.call("checkUpgrade", { directory: cwd }).catch(() => {})
       }, 1000).unref?.()
+
+      // DeepClaw splash：幼龙 + 字符画，按键或 3 秒后进入 TUI
+      await UI.showSplash()
 
       try {
         const { Effect } = await import("effect")

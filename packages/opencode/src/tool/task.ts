@@ -14,6 +14,8 @@ import { Effect, Exit, Schema, Scope } from "effect"
 import { EffectBridge } from "@/effect/bridge"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { Database } from "@opencode-ai/core/database/database"
+import { disposeSubagentSkills } from "./skill-hub"
+import { clearInbox } from "@/session/message-bus"
 
 export interface TaskPromptOps {
   cancel(sessionID: SessionID): Effect.Effect<void>
@@ -49,6 +51,14 @@ const BaseParameterFields = {
       "This should only be set if you mean to resume a previous task (you can pass a prior task_id and the task will continue the same subagent session as before instead of creating a fresh one)",
   }),
   command: Schema.optional(Schema.String).annotate({ description: "The command that triggered this task" }),
+  skills: Schema.optional(Schema.Array(Schema.String)).annotate({
+    description:
+      "Specific skills (owner/repo/skillPath IDs from skill_search results, e.g. 'anthropics/skills/pdf') the subagent MUST install with skill_install before working, then read their SKILL.md and follow it. Use when you already know the exact skill needed.",
+  }),
+  skill_requirements: Schema.optional(Schema.Array(Schema.String)).annotate({
+    description:
+      "Desired capabilities in natural language (e.g. 'PDF text extraction', 'web scraping'). The subagent searches SkillHub with skill_search, installs the best match with skill_install, reads its SKILL.md, and uses it. Use when you know what capability the task needs but not the exact skill.",
+  }),
 }
 
 const BaseParameters = Schema.Struct(BaseParameterFields)
@@ -76,6 +86,33 @@ function renderOutput(input: {
     `</${tag}>`,
     "</task>",
   ].join("\n")
+}
+
+/**
+ * Render orchestrator-required skill instructions as a synthetic text part
+ * prepended to the subagent's prompt. `skills` are exact SkillHub IDs the
+ * subagent must install; `skillRequirements` are capability descriptions the
+ * subagent must search for and install the best match. Empty when neither is
+ * given, so normal tasks are unaffected.
+ */
+function renderSkillInstructions(
+  skills: readonly string[] | undefined,
+  skillRequirements: readonly string[] | undefined,
+): Array<{ type: "text"; text: string }> {
+  const exact = skills ?? []
+  const reqs = skillRequirements ?? []
+  if (exact.length === 0 && reqs.length === 0) return []
+  const lines = [
+    "<skill_instructions>",
+    "The orchestrator requires you to use these skills before working:",
+    ...exact.map((s) => `- Install exactly: ${s} (use skill_install, then read the installed SKILL.md)`),
+    ...reqs.map(
+      (r) => `- Find and install a skill for: ${r} (use skill_search, then skill_install the best match, then read its SKILL.md)`,
+    ),
+    "Install the skills first, read their SKILL.md, then complete the task using them.",
+    "</skill_instructions>",
+  ]
+  return [{ type: "text", text: lines.join("\n") }]
 }
 
 export const TaskTool = Tool.define(
@@ -108,7 +145,7 @@ export const TaskTool = Tool.define(
         depth++
         current = yield* sessions.get(current.parentID)
       }
-      if (depth >= (cfg.subagent_depth ?? 1)) {
+      if (depth >= (cfg.subagent_depth ?? 2)) {
         return yield* Effect.fail(
           new Error(
             `Subagent depth limit reached (${cfg.subagent_depth ?? 1}). Increase "subagent_depth" to allow nested subagents.`,
@@ -197,21 +234,34 @@ export const TaskTool = Tool.define(
       const ops = ctx.extra?.promptOps as TaskPromptOps
       if (!ops) return yield* Effect.fail(new Error("TaskTool requires promptOps in ctx.extra"))
 
-      const runTask = Effect.fn("TaskTool.runTask")(function* () {
-        const parts = yield* ops.resolvePromptParts(params.prompt)
-        const result = yield* ops.prompt({
-          messageID: MessageID.ascending(),
-          sessionID: nextSession.id,
-          model: {
-            modelID: model.modelID,
-            providerID: model.providerID,
-          },
-          variant: next.model ? undefined : variant,
-          agent: next.name,
-          parts,
-        })
-        return result.parts.findLast((item) => item.type === "text")?.text ?? ""
-      })
+      const runTask = () =>
+        Effect.fn("TaskTool.runTask")(function* () {
+          const resolved = yield* ops.resolvePromptParts(params.prompt)
+          const skillParts = renderSkillInstructions(params.skills, params.skill_requirements)
+          const parts = skillParts.length > 0 ? [...skillParts, ...resolved] : resolved
+          const result = yield* ops.prompt({
+            messageID: MessageID.ascending(),
+            sessionID: nextSession.id,
+            model: {
+              modelID: model.modelID,
+              providerID: model.providerID,
+            },
+            variant: next.model ? undefined : variant,
+            agent: next.name,
+            parts,
+          })
+          return result.parts.findLast((item) => item.type === "text")?.text ?? ""
+        })().pipe(
+          // Per-subagent resources are discarded when the subagent's task ends
+          // (completed, failed, or interrupted): skill sandbox and message
+          // inbox. A resumed task re-learns and re-syncs.
+          Effect.ensuring(
+            Effect.all([
+              Effect.promise(() => disposeSubagentSkills(nextSession.id)).pipe(Effect.ignore),
+              Effect.sync(() => clearInbox(nextSession.id)),
+            ], { discard: true }),
+          ),
+        )
 
       const inject = Effect.fn("TaskTool.injectBackgroundResult")(function* (
         state: "completed" | "error",

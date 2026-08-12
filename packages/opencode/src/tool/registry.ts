@@ -4,6 +4,11 @@ import { Ripgrep } from "@opencode-ai/core/ripgrep"
 import { PlanExitTool } from "./plan"
 import { Session } from "@/session/session"
 import { QuestionTool } from "./question"
+import { RememberTool } from "./remember"
+import { SkillHubTool, SkillInstallTool } from "./skill-hub"
+import { SkillSaveTool } from "./skill-save"
+import { SubagentRecvTool, SubagentSendTool, SubagentStatusTool } from "./subagent-msg"
+import { SessionSearchTool } from "./session-search"
 import { ShellTool } from "./shell"
 import { EditTool } from "./edit"
 import { GlobTool } from "./glob"
@@ -97,6 +102,14 @@ const layer = Layer.effect(
     const task = yield* TaskTool
     const read = yield* ReadTool
     const question = yield* QuestionTool
+    const remember = yield* RememberTool
+    const skillhub = yield* SkillHubTool
+    const skillinstall = yield* SkillInstallTool
+    const skillsave = yield* SkillSaveTool
+    const subagentSend = yield* SubagentSendTool
+    const subagentRecv = yield* SubagentRecvTool
+    const subagentStatus = yield* SubagentStatusTool
+    const sessionSearch = yield* SessionSearchTool
     const todo = yield* TodoWriteTool
     const lsptool = yield* LspTool
     const plan = yield* PlanExitTool
@@ -216,6 +229,14 @@ const layer = Layer.effect(
           skill: Tool.init(skilltool),
           patch: Tool.init(patchtool),
           question: Tool.init(question),
+          remember: Tool.init(remember),
+          skillhub: Tool.init(skillhub),
+          skillinstall: Tool.init(skillinstall),
+          skillsave: Tool.init(skillsave),
+          subagentSend: Tool.init(subagentSend),
+          subagentRecv: Tool.init(subagentRecv),
+          subagentStatus: Tool.init(subagentStatus),
+          sessionSearch: Tool.init(sessionSearch),
           lsp: Tool.init(lsptool),
           plan: Tool.init(plan),
           ...(codeModeTool ? { execute: Tool.init(codeModeTool) } : {}),
@@ -226,6 +247,14 @@ const layer = Layer.effect(
           builtin: [
             tool.invalid,
             ...(questionEnabled ? [tool.question] : []),
+            tool.remember,
+            tool.skillhub,
+            tool.skillinstall,
+            tool.skillsave,
+            tool.subagentSend,
+            tool.subagentRecv,
+            tool.subagentStatus,
+            tool.sessionSearch,
             tool.shell,
             tool.read,
             tool.glob,

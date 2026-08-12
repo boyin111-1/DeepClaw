@@ -20,7 +20,7 @@ export const Info = Schema.Union([
         provider: Schema.String,
         title: Schema.String,
         message: Schema.String,
-        label: Schema.String,
+        label: optional(Schema.String),
         link: optional(Schema.String),
       }),
     ),

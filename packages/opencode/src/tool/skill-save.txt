@@ -1,0 +1,9 @@
+Persist a reusable skill into the local skill library (<config>/skills/<name>/SKILL.md). Skills saved here become available to future sessions via the skill tool, and to subagents via skill_search (local results rank before SkillHub).
+
+Use this when you solved a reusable pattern that future tasks would benefit from: concrete multi-step workflows, command sequences with gotchas, error-fix lessons, or a skill you just installed that proved useful.
+
+Provide either:
+- content: the skill body directly (concrete steps, commands, pitfalls), plus a kebab-case name and one-line description, or
+- from_installed: the name of a skill already installed in your current session sandbox to copy into the local library (its SKILL.md body is copied; you still give name/description).
+
+Keep the skill body focused: one capability per skill, exact and actionable, not generic advice. A skill with the same name already existing is skipped, not overwritten.

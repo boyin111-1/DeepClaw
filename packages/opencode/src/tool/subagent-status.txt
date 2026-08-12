@@ -1,0 +1,1 @@
+Query the status of a subagent task by its session ID (task_id): running, completed, error, or cancelled. If error, includes the error text; if completed, includes output (truncated). Use this to monitor peers or your own children, and to decide whether to resume (pass task_id to task) or respawn a failed worker.

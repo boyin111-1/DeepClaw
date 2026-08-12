@@ -74,12 +74,12 @@ export const dict: Record<string, string> = {
 
   "dialog.usageExceeded.freeTier.title": "Free limit reached",
   "dialog.usageExceeded.freeTier.description":
-    "Subscribe to OpenCode Go for reliable access to the best open-source models, starting at $5/month.",
-  "dialog.usageExceeded.freeTier.actionLabel": "Subscribe",
-  "dialog.usageExceeded.accountRateLimit.title": "Go limit reached",
+    "The free usage limit for this provider has been reached.",
+  "dialog.usageExceeded.freeTier.actionLabel": "OK",
+  "dialog.usageExceeded.accountRateLimit.title": "Usage limit reached",
   "dialog.usageExceeded.accountRateLimit.description":
-    "Usage limit reached. To continue using this model now, enable usage from your available balance",
-  "dialog.usageExceeded.accountRateLimit.actionLabel": "Open settings",
+    "Usage limit reached. Please try again later.",
+  "dialog.usageExceeded.accountRateLimit.actionLabel": "OK",
 
   "ui.sessionTurn.status.delegating": "Delegating work",
   "ui.sessionTurn.status.planning": "Planning next steps",

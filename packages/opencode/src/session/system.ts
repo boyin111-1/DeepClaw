@@ -13,6 +13,8 @@ import PROMPT_META from "./prompt/meta.txt"
 
 import PROMPT_CODEX from "./prompt/codex.txt"
 import PROMPT_TRINITY from "./prompt/trinity.txt"
+import PROMPT_DEEPSEEK from "./prompt/deepseek.txt"
+import { loadSnapshot, type MemorySnapshot } from "@/tool/remember"
 import type { Provider } from "@/provider/provider"
 import type { Agent } from "@/agent/agent"
 import { Permission } from "@/permission"
@@ -38,6 +40,7 @@ export function provider(model: Provider.Model) {
   if (model.api.id.includes("claude")) return [PROMPT_ANTHROPIC]
   if (model.api.id.toLowerCase().includes("trinity")) return [PROMPT_TRINITY]
   if (model.api.id.toLowerCase().includes("kimi")) return [PROMPT_KIMI]
+  if (model.api.id.toLowerCase().includes("deepseek")) return [PROMPT_DEEPSEEK]
   return [PROMPT_DEFAULT]
 }
 
@@ -45,6 +48,7 @@ export interface Interface {
   readonly environment: (model: Provider.Model) => Effect.Effect<string[]>
   readonly skills: (agent: Agent.Info) => Effect.Effect<string | undefined>
   readonly mcp: (agent: Agent.Info, permission?: PermissionV1.Ruleset) => Effect.Effect<string | undefined>
+  readonly memory: (agent: Agent.Info, selected?: MemorySnapshot) => Effect.Effect<string | undefined>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/SystemPrompt") {}
@@ -71,7 +75,6 @@ const layer = Layer.effect(
             `  Workspace root folder: ${ctx.worktree}`,
             `  Is directory a git repo: ${ctx.project.vcs === "git" ? "yes" : "no"}`,
             `  Platform: ${process.platform}`,
-            `  Today's date: ${new Date().toDateString()}`,
             `</env>`,
           ].join("\n"),
           references.length === 0
@@ -124,6 +127,24 @@ const layer = Layer.effect(
             "  </server>",
           ]),
           "</mcp_instructions>",
+        ].join("\n")
+      }),
+
+      memory: Effect.fn("SystemPrompt.memory")(function* (_agent: Agent.Info, selected?: MemorySnapshot) {
+        // `selected` is the process-frozen selector subset (computed once by
+        // the caller in prompt.ts); undefined falls back to the full snapshot.
+        const sel = selected ?? (yield* Effect.promise(loadSnapshot))
+        if (sel.memory.length === 0 && sel.user.length === 0) return
+        const sections = [
+          sel.user ? ["<user_profile>", sel.user, "</user_profile>"].join("\n") : undefined,
+          sel.memory ? ["<project_memory>", sel.memory, "</project_memory>"].join("\n") : undefined,
+        ].filter((s): s is string => !!s)
+        if (sections.length === 0) return
+        return [
+          "<memory>",
+          "Durable facts recorded across sessions via the remember tool. <user_profile> holds the user's preferences and corrections; <project_memory> holds project decisions and non-obvious approaches. They may be stale - verify against the actual codebase before acting on them.",
+          ...sections,
+          "</memory>",
         ].join("\n")
       }),
     })

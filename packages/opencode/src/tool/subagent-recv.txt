@@ -1,0 +1,1 @@
+Check your message inbox and pull any messages sent to you by peer subagents (via subagent_send). Returns all pending messages (draining the inbox), each with the sender's session ID. If empty, it says so — check again later or continue your work. Use this to coordinate with peers when you are part of a multi-subagent effort.

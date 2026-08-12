@@ -36,7 +36,7 @@ export const Info = Schema.Struct({
   shell: Schema.optional(Schema.String).annotate({ description: "Default shell to use for terminal and bash tool" }),
   logLevel: Schema.optional(LogLevelRef).annotate({ description: "Log level" }),
   server: Schema.optional(ConfigServerV1.Server).annotate({
-    description: "Server configuration for opencode serve and web commands",
+    description: "Server configuration for deepclaw serve and web commands",
   }),
   command: Schema.optional(Schema.Record(Schema.String, ConfigCommandV1.Info)).annotate({
     description: "Command configuration, see https://opencode.ai/docs/commands",
@@ -77,13 +77,34 @@ export const Info = Schema.Struct({
   small_model: Schema.optional(Schema.String).annotate({
     description: "Small model to use for tasks like title generation in the format of provider/model",
   }),
+  memory: Schema.optional(
+    Schema.Struct({
+      nudge_interval: Schema.optional(NonNegativeInt).annotate({
+        description:
+          "Run a background memory review every N user turns. The review replays recent dialogue and proposes durable facts for MEMORY.md/USER.md. 0 disables it (default 10).",
+      }),
+      skill_interval: Schema.optional(NonNegativeInt).annotate({
+        description:
+          "Run a background skill review every N user turns. The review distills high-confidence reusable patterns into the local skill library (<config>/skills/), shared with the main agent and subagents. 0 disables it (default 30).",
+      }),
+    }),
+  ).annotate({ description: "Long-term memory system configuration" }),
   default_agent: Schema.optional(Schema.String).annotate({
     description:
       "Default agent to use when none is specified. Must be a primary agent. Falls back to 'build' if not set or if the specified agent is invalid.",
   }),
   subagent_depth: Schema.optional(NonNegativeInt).annotate({
-    description: "Maximum subagent nesting depth. Defaults to 1, which prevents subagents from launching subagents.",
+    description:
+      "Maximum subagent nesting depth. Defaults to 2, allowing subagents to coordinate recursively (a sub-orchestrator may spawn its own workers). Set 1 to keep single-level delegation only.",
   }),
+  evolution: Schema.optional(
+    Schema.Struct({
+      interval: Schema.optional(NonNegativeInt).annotate({
+        description:
+          "Run a parameter evolution review every N sessions. The engine analyzes session metrics and proposes bounded adjustments to harness parameters (compaction thresholds, subagent depth, memory intervals), applied with a versioned snapshot for rollback. 0 disables it (default 0).",
+      }),
+    }),
+  ).annotate({ description: "LLM-driven parameter evolution (ported from DeepClaw py)" }),
   username: Schema.optional(Schema.String).annotate({
     description: "Custom username to display in conversations instead of system username",
   }),
@@ -153,6 +174,13 @@ export const Info = Schema.Struct({
       }),
       prune: Schema.optional(Schema.Boolean).annotate({
         description: "Enable pruning of old tool outputs (default: false)",
+      }),
+      micro_enabled: Schema.optional(Schema.Boolean).annotate({
+        description:
+          "Micro compaction: when the context watermark crosses micro_threshold, prune old tool outputs (zero API cost) BEFORE full compaction triggers (default: true)",
+      }),
+      micro_threshold: Schema.optional(Schema.Number).annotate({
+        description: "Context watermark (fraction of usable tokens) that triggers micro compaction (default: 0.75)",
       }),
       tail_turns: Schema.optional(NonNegativeInt).annotate({
         description:

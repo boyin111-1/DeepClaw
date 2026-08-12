@@ -1,1 +1,17 @@
-../../ui/src/assets/favicon/site.webmanifest
+{
+  "name": "DeepClaw",
+  "short_name": "DeepClaw",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/favicon/deepclaw-logo.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#080808",
+  "background_color": "#080808",
+  "display": "standalone"
+}

@@ -1,128 +1,88 @@
 <p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset="packages/console/app/src/asset/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset="packages/console/app/src/asset/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src="packages/console/app/src/asset/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
+  <picture>
+    <source srcset="packages/console/app/src/asset/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
+    <source srcset="packages/console/app/src/asset/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
+    <img src="packages/console/app/src/asset/logo-ornate-light.svg" alt="DeepClaw logo">
+  </picture>
 </p>
-<p align="center">开源的 AI Coding Agent。</p>
-<p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/opencode-ai"><img alt="npm" src="https://img.shields.io/npm/v/opencode-ai?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/publish.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/publish.yml?style=flat-square&branch=dev" /></a>
-</p>
+<p align="center"><b>DeepClaw TS</b> — 基于 <a href="https://github.com/anomalyco/opencode">opencode</a> 二次开发的高性价比 AI 编码智能体。</p>
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
-
-[![OpenCode Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://opencode.ai)
+> **二次开发声明**:DeepClaw TS 是开源项目
+> [opencode](https://github.com/anomalyco/opencode)(AI 编码智能体)的分支衍生作品,
+> 沿用其 MIT 许可证发布,详见 [LICENSE](LICENSE)。上游项目与 DeepClaw 无隶属关系。
 
 ---
 
-### 安装
+## 为什么是 DeepClaw
+
+DeepClaw 保留 opencode 久经考验的底座(终端/Web UI、工具链、LSP、MCP、权限、插件),
+并针对 **DeepSeek 模型家族**与长任务 Agent 工作流增加了一整套**学习闭环**:
+
+- **提示词缓存工程** — 字节级稳定的 system 前缀、进程级冻结的记忆/技能快照;
+  DeepSeek 实测缓存命中率约 **96%**(命中约 $0.07/M,未命中 $0.27/M)。
+- **记忆系统(P0–P4)** — 双文件持久记忆(原子写 + 预算淘汰);后台记忆审查在
+  "对话自然停顿"时提取事实;LLM 记忆选择器只注入最高价值的条目(带逐条年龄衰减);
+  FTS5 中文全文会话搜索。
+- **技能自学** — 子代理按需从 SkillHub 学习技能,装入 per-session 沙箱
+  (任务结束即弃,依赖装在沙箱 venv,绝不污染系统环境);主代理把可复用模式沉淀到
+  本地技能库,子代理搜索时本地优先(双向融合)。
+- **Swarm 协作** — Orchestrator–Worker 并行委派 + 对等消息总线
+  (`subagent_send/recv/status`)、专家子代理(research/writer/reviewer)、
+  递归深度控制。
+- **参数进化** — 本地记录会话指标;可选后台审查提出有边界的参数调整建议,
+  带版本快照可回退地应用。
+- **微压缩(Micro)** — 触发完整 LLM 摘要前,当上下文水位越过阈值时先零成本
+  裁剪旧工具输出;压缩后自动重注入最近的文件/技能上下文。
+- **内置评测** — `deepclaw eval` 端到端跑 DGM 风格任务,Python 子进程判分,
+  结果落盘数据目录。
+- **可观测性** — TUI 侧边栏展示会话成本、缓存命中率、逐次调用用量明细。
+
+## 快速开始
+
+需要 [Bun](https://bun.sh) ≥ 1.x。
 
 ```bash
-# 直接安装 (YOLO)
-curl -fsSL https://opencode.ai/install | bash
+# TUI
+bun run dev
 
-# 软件包管理器
-npm i -g opencode-ai@latest        # 也可使用 bun/pnpm/yarn
-scoop install opencode             # Windows
-choco install opencode             # Windows
-brew install anomalyco/tap/opencode # macOS 和 Linux（推荐，始终保持最新）
-brew install opencode              # macOS 和 Linux（官方 brew formula，更新频率较低）
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-bin               # Arch Linux (Latest from AUR)
-mise use -g opencode               # 任意系统
-nix run nixpkgs#opencode           # 或用 github:anomalyco/opencode 获取最新 dev 分支
+# 后端 + Web UI(两个终端)
+bun run --cwd packages/opencode --conditions=browser src/index.ts serve
+bun run --cwd packages/app dev            # http://localhost:3000
+
+# 单次运行
+bun run --cwd packages/opencode --conditions=browser src/index.ts run "消息" -m deepseek/deepseek-v4-flash
+
+# 内置评测
+bun run --cwd packages/opencode --conditions=browser src/index.ts eval --only <用例> -m deepseek/deepseek-v4-flash
+
+# 用量/缓存统计
+bun run --cwd packages/opencode --conditions=browser src/index.ts stats
 ```
 
-> [!TIP]
-> 安装前请先移除 0.1.x 之前的旧版本。
+模型提供商配置在 `~/.config/deepclaw/deepclaw.jsonc`(schema 与 opencode 一致,
+配置目录为 `deepclaw`)。
 
-### 桌面应用程序 (BETA)
+## 相对上游 opencode 的增强
 
-OpenCode 也提供桌面版应用。可直接从 [发布页 (releases page)](https://github.com/anomalyco/opencode/releases) 或 [opencode.ai/download](https://opencode.ai/download) 下载。
+| 领域 | DeepClaw TS |
+|---|---|
+| 模型 | DeepSeek 优化提示词、缓存前缀工程 |
+| 记忆 | P0–P2 审查 + 选择器 + 年龄衰减 + FTS5 会话搜索 |
+| 技能 | SkillHub 按需学习、沙箱隔离、本地双向融合 |
+| 编排 | Swarm 消息总线、专家子代理、深度控制 |
+| 评测 | 内置 `deepclaw eval` 判分器 |
+| 上下文 | 微压缩 + 压缩后重注入 |
+| 进化 | 指标驱动的参数进化,版本快照可回退 |
+| 可观测性 | TUI 侧边栏缓存命中/成本面板 |
 
-| 平台                  | 下载文件                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-windows-x64.exe` |
-| Linux                 | `.deb`、`.rpm` 或 AppImage         |
+## 开发说明
 
-```bash
-# macOS (Homebrew Cask)
-brew install --cask opencode-desktop
-# Windows (Scoop)
-scoop bucket add extras; scoop install extras/opencode-desktop
-```
+- 工作树:`packages/*` monorepo(保留 opencode 布局)。
+- 测试:`bun run --cwd packages/opencode test`(已知的环境相关预存在失败见
+  `LEARNING.md`)。
+- 项目状态与路线图:`LEARNING.md`、`CACHING.md`。
 
-#### 安装目录
+## 许可证
 
-安装脚本按照以下优先级决定安装路径：
-
-1. `$OPENCODE_INSTALL_DIR` - 自定义安装目录
-2. `$XDG_BIN_DIR` - 符合 XDG 基础目录规范的路径
-3. `$HOME/bin` - 如果存在或可创建的用户二进制目录
-4. `$HOME/.opencode/bin` - 默认备用路径
-
-```bash
-# 示例
-OPENCODE_INSTALL_DIR=/usr/local/bin curl -fsSL https://opencode.ai/install | bash
-XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://opencode.ai/install | bash
-```
-
-### Agents
-
-OpenCode 内置两种 Agent，可用 `Tab` 键快速切换：
-
-- **build** - 默认模式，具备完整权限，适合开发工作
-- **plan** - 只读模式，适合代码分析与探索
-  - 默认拒绝修改文件
-  - 运行 bash 命令前会询问
-  - 便于探索未知代码库或规划改动
-
-另外还包含一个 **general** 子 Agent，用于复杂搜索和多步任务，内部使用，也可在消息中输入 `@general` 调用。
-
-了解更多 [Agents](https://opencode.ai/docs/agents) 相关信息。
-
-### 文档
-
-更多配置说明请查看我们的 [**官方文档**](https://opencode.ai/docs)。
-
-### 参与贡献
-
-如有兴趣贡献代码，请在提交 PR 前阅读 [贡献指南 (Contributing Docs)](./CONTRIBUTING.md)。
-
-### 基于 OpenCode 进行开发
-
-如果你在项目名中使用了 “opencode”（如 “opencode-dashboard” 或 “opencode-mobile”），请在 README 里注明该项目不是 OpenCode 团队官方开发，且不存在隶属关系。
-
----
-
-**加入我们的社区** [飞书](https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=52ao9352-5623-4fa0-b7dd-3407c392c1af&qr_code=true) | [X.com](https://x.com/opencode)
+MIT — 详见 [LICENSE](LICENSE)。DeepClaw TS 是 opencode(MIT,Copyright (c) 2025
+opencode)的衍生作品,已保留原始版权声明。

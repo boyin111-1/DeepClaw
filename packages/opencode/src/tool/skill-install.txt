@@ -1,0 +1,5 @@
+Install a skill into YOUR OWN session skill directory. Two sources:
+- A SkillHub skill from a skill_search result (id in owner/repo/skillPath format).
+- A LOCAL skill distilled from past sessions (id local/<name>, from skill_search) — copied from the local library, zero network.
+
+After installing, read the installed SKILL.md (the tool reports its path) and follow its instructions to complete your task. If the skill declares Python dependencies (requirements.txt), they are installed automatically into an isolated venv inside your session directory — run the skill's scripts with that venv's python (the tool reports the path). NEVER pip/npm install into the system environment: always use your session's venv (create one under your session skill directory if the skill needs extra packages). The skill, its venv, and installed deps are scoped to this session only and discarded when the session task ends. Refuses SkillHub skills that are flagged as malicious or failing their security scan.
